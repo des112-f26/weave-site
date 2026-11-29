@@ -10,6 +10,10 @@ Jot down all your daily tasks in Weave's web, keeping you up to date but still a
 
 Visit: https://des112-f26.github.io/weave-site/
 
+## Documentation Website
+
+Visit: https://des112-f26.github.io/weave-site/doc/index.html
+
 ## Tools
 Weave was created using Claude Design and Claude Code. After researching and sketching, I used Claude design to build and ideate on Weave's interface, building and improving on the design with every pass. Once satisfied, I switched over to Claude Code to push it onto Github. 
 
