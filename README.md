@@ -1,9 +1,5 @@
 # Weave
 
-Your tasks as a web of sewn-on buttons. Bigger buttons are due sooner, triangles are important,
-and threads join related tasks. Tap or hover a button to tug the web; pinch, scroll or use the
-tape measure to zoom.
-
 Jot down all your daily tasks in Weave's web, keeping you up to date but still allowing for flexibility. Large buttons indicate urgency, so you can stay on top of upcoming deadlines. Tasks are grouped by category to help you stay organized. With this circular way of viewing your timeline, you can decide which tasks are truly necessary to do instead of rushing to finish everything at once and burning out. 
 
 ## Run it
