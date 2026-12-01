@@ -1652,6 +1652,13 @@ class Component extends DCLogic {
           if (!b || b.disabled || b.classList.contains('node')) return;
           this.sfx('click');
         }, true);
+        // Dismiss the "Unpicked · Undo" toast when the user clicks anywhere outside it.
+        if (typeof document !== 'undefined') document.addEventListener('pointerdown', (ev) => {
+          if (!this.state.lastDone) return;
+          const t = ev.target;
+          if (t && t.closest && t.closest('[data-undo-toast]')) return;
+          this.setState({ lastDone: null, lastClone: null });
+        }, true);
       },
       ntRef: (el) => {
         if (!el || el === this._nt) return;
