@@ -688,6 +688,21 @@ class Component extends DCLogic {
     if (h * z > avail) { el.style.maxHeight = Math.floor(avail / z) + 'px'; el.style.overflowY = 'auto'; }
   }
 
+  // When "Strung to" is opened, keep the task bubble on screen: the chip list scrolls
+  // inside the bubble rather than pushing it past the top or bottom of the board.
+  fitStrung(el) {
+    const list = el && el.isConnected && el.querySelector('.strlist');
+    if (!list) return;
+    list.style.maxHeight = '';
+    const box = el.offsetParent;
+    if (!box || getComputedStyle(el).position === 'fixed') return; // phones: the bubble scrolls itself
+    // measure against the window, using where the bubble will settle (its left/top/bottom may still be animating)
+    const H = box.clientHeight, h = el.offsetHeight, pad = 12, WH = window.innerHeight;
+    const top = box.getBoundingClientRect().top + (el.style.top !== 'auto' ? parseFloat(el.style.top) : H - parseFloat(el.style.bottom) - h);
+    const over = Math.max(0, pad - top) + Math.max(0, top + h - (WH - pad));
+    if (over > 0) list.style.maxHeight = Math.max(30, list.offsetHeight - over) + 'px';
+  }
+
   bubblePos(z) {
     const a = this._anchor;
     if (!a) return { left: 'auto', right: 'auto', top: 'auto', bottom: 'auto' };
@@ -1043,14 +1058,25 @@ class Component extends DCLogic {
       const below = t.y > 330;
       this._anchor = { px: t.px, py: t.py, half: hitFor(sizeFor(d)) / 2, flip: flip, below: below };
       const bp = this.bubblePos(s.zoom);
+      const strung = this.links().filter((l) => l[0] === t.id || l[1] === t.id).map((l) => (l[0] === t.id ? l[1] : l[0]))
+        .filter((id, i, arr) => arr.indexOf(id) === i).map((id) => all.find((x) => x.id === id)).filter((o) => o && !s.hidden[o.cat])
+        .map((o) => ({ title: o.title, color: C[o.cat].color, cutLabel: 'Snip the thread to ' + o.title,
+          go: () => this.focusTask(o), cut: () => this.snipString(t.id, o.id) }));
+      const strOpen = s.strOpenFor === t.id;
       b = {
         title: t.title, catName: c.name, color: c.color, dark: c.dark, tint: c.tint,
         btnBg: pal.night ? c.color : c.dark, btnFg: pal.onColor,
         hasRepeat: !!t.repeat,
-        strung: this.links().filter((l) => l[0] === t.id || l[1] === t.id).map((l) => (l[0] === t.id ? l[1] : l[0]))
-          .filter((id, i, arr) => arr.indexOf(id) === i).map((id) => all.find((x) => x.id === id)).filter((o) => o && !s.hidden[o.cat])
-          .map((o) => ({ title: o.title, color: C[o.cat].color, cutLabel: 'Snip the thread to ' + o.title,
-            go: () => this.focusTask(o), cut: () => this.snipString(t.id, o.id) })),
+        // "Strung to" stays one line until opened: a row of thread-coloured dots and a count
+        strung: strOpen ? strung : [],
+        hasStrung: strung.length > 0,
+        noStrung: strung.length === 0,
+        strDots: strung.slice(0, 5).map((o, i) => ({ color: o.color, z: 5 - i })),
+        strCount: strung.length + (strung.length === 1 ? ' task' : ' tasks'),
+        strOpen: strOpen,
+        strExpanded: strOpen ? 'true' : 'false',
+        strChevron: strOpen ? 'rotate(180deg)' : 'none',
+        strToggle: () => this.setState({ strOpenFor: strOpen ? null : t.id }),
         stringStart: () => this.startString(t.id),
         repeatLabel: t.repeat ? 'Repeats ' + t.repeat + ' · the next one sews on when you finish' : '',
         iconD: ICONS[this.iconFor(t)].d,
@@ -1761,7 +1787,7 @@ class Component extends DCLogic {
       },
       texRef: (el) => { this._tx = el; if (el) this.bakeFabric(el); },
       zoomLayerRef: (el) => { this._zl = el; },
-      bubbleRef: (el) => { this._bb = el; },
+      bubbleRef: (el) => { this._bb = el; this.fitStrung(el); },
       rangeRef: (el) => { this._rg = el; },
       pctRef: (el) => { this._pc = el; },
       mainRef: (el) => {
