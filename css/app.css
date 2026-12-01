@@ -38,6 +38,10 @@ button{font-family:inherit}
 .stitch::after{content:'';position:absolute;left:5px;top:5px;right:5px;bottom:5px;border:1.5px dashed var(--stitch);border-radius:inherit;pointer-events:none}
 .stitch-lg::after{left:9px;top:9px;right:9px;bottom:9px;border-width:2px}
 .nail{fill:url(#nailg);stroke:rgba(40,25,10,.45);stroke-width:.6}
+.hang{position:absolute;left:0;top:0;right:0;bottom:0;display:block}
+.overdue .hang{rotate:-14deg}
+.overdue .stitchring2{display:none}
+.overdue .stitchring{animation:none;border-style:dashed;border-width:2px !important;opacity:.95}
 .stitchring{pointer-events:none;animation:stitchspin 10s linear infinite,stitchfade 3.2s ease-in-out infinite}
 .stitchring2{animation:stitchspin 14s linear infinite reverse,stitchfade 3.2s 1.6s ease-in-out infinite}
 @keyframes stitchspin{to{transform:rotate(360deg)}}
@@ -90,6 +94,20 @@ html.softcursor #weave-root input[type="text"],html.softcursor #weave-root texta
 @keyframes sewdrop{0%{transform:translateY(-34px) scale(1.3) rotate(-14deg);opacity:0}55%{opacity:1}100%{}}
 .sewing .sewthread{stroke-dasharray:80;stroke-dashoffset:80;animation:sew .4s .22s ease-in-out forwards}
 @keyframes sew{to{stroke-dashoffset:0}}
+.strungline path{animation:strungsew .9s ease-out both}
+@keyframes strungsew{from{stroke-dashoffset:90;opacity:0}to{stroke-dashoffset:0;opacity:1}}
+.livethread{pointer-events:none;opacity:.95}
+.strfrom .shape>svg{filter:drop-shadow(0 0 7px rgba(255,246,238,.85)) drop-shadow(0 0 2px rgba(255,246,238,.9))}
+.stringing .node{cursor:copy !important}
+.strchip{display:inline-flex;align-items:center;height:28px;max-width:100%;border-radius:999px;border:1px solid var(--fieldborder);background:var(--field);box-sizing:border-box}
+.strgo{display:inline-flex;align-items:center;gap:6px;min-width:0;height:100%;padding:0 2px 0 9px;border:0;background:transparent;color:var(--ink2);font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer;border-radius:999px 0 0 999px}
+.strgo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+.strgo::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.strcut{flex:none;width:26px;height:26px;margin-right:1px;border:0;border-radius:50%;background:transparent;color:var(--ink3);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.strcut:hover,.strgo:hover{background:var(--hover)}
+.stradd{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px 0 9px;border:1.5px dashed var(--ink3);border-radius:999px;background:transparent;color:var(--ink2);font:600 12.5px/1 inherit;font-family:inherit;cursor:pointer}
+.stradd:hover{background:var(--hover)}
+.strgo:focus-visible,.strcut:focus-visible,.stradd:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .sewline line{stroke-dasharray:900;stroke-dashoffset:900;animation:sew .5s .18s ease-out forwards}
 .needle{animation:needle .7s .12s ease-in-out both;pointer-events:none}
 @keyframes needle{0%{opacity:0;transform:translate(-22px,-22px) rotate(0)}15%{opacity:1;transform:translate(-6px,-8px)}32%{transform:translate(2px,-2px) rotate(-8deg)}50%{transform:translate(-5px,4px) rotate(6deg)}68%{transform:translate(4px,3px) rotate(-4deg)}84%{opacity:1;transform:translate(0,-4px)}100%{opacity:0;transform:translate(20px,-24px) rotate(10deg)}}
@@ -152,6 +170,8 @@ html,body{height:100%}
 #urgent-list{width:min(310px,calc(100vw - 24px)) !important}
 .ntform{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
 [role="status"].felt{max-width:calc(100vw - 24px);white-space:normal !important}
+.strbanner{position:fixed !important;left:12px !important;right:12px !important;top:calc(12px + env(safe-area-inset-top)) !important;bottom:auto !important;transform:none !important;border-radius:20px !important;padding:10px 10px 10px 16px !important;max-width:none !important}
+.strbanner > span{flex:1}
 }
 @media (max-width:640px),(max-height:520px){
 .bubble{position:fixed !important;translate:none !important;left:12px !important;right:12px !important;top:auto !important;bottom:calc(12px + env(safe-area-inset-bottom)) !important;width:auto !important;max-width:none !important;max-height:64dvh;overflow-y:auto;z-index:80 !important;transform:none !important;box-shadow:0 -6px 40px rgba(0,0,0,.35) !important}

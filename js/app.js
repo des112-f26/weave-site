@@ -188,7 +188,7 @@ class Component extends DCLogic {
       { id: 'h2', cat: 'health', title: 'Dentist cleaning', due: '2026-11-24T10:30', imp: false, x: 742, y: 92, rot: 45, loc: 'Student health center, 2nd floor', tags: ['appointment'], desc: 'Six-month cleaning. Bring your insurance card and arrive ten minutes early.' },
       { id: 'h3', repeat: 'weekly', cat: 'health', title: 'Yoga class', due: '2026-11-19T17:30', imp: false, x: 642, y: 212, rot: 20, loc: 'Rec center, studio B', tags: ['exercise', 'weekly'], desc: 'Beginner flow class. Mat is in the hall closet.' },
       { id: 'h4', cat: 'health', title: 'Morning stretch routine', due: null, imp: false, x: 480, y: 158, rot: 0, loc: null, tags: ['habit'], desc: 'Ten minutes before breakfast. No deadline, just a gentle nudge.' },
-      { id: 'h5', cat: 'health', title: 'Book flu shot', due: '2026-11-26T12:00', imp: true, x: 806, y: 224, rot: -8, loc: 'Campus pharmacy', tags: ['appointment'], desc: 'Walk-in hours are posted online. It takes about fifteen minutes.' },
+      { id: 'h5', cat: 'health', title: 'Book flu shot', due: '2026-11-12T12:00', imp: true, x: 806, y: 224, rot: -8, loc: 'Campus pharmacy', tags: ['appointment'], desc: 'Walk-in hours are posted online. It takes about fifteen minutes.' },
 
       { id: 's1', cat: 'school', title: 'Econ problem set 7', due: '2026-11-15T23:59', imp: true, x: 150, y: 420, rot: 3, loc: 'Submit online', tags: ['econ', 'homework'], desc: 'Questions 1–6 on price elasticity. Office hours are Sunday 2–4 PM if #5 gets tricky.' },
       { id: 's2', cat: 'school', title: 'Studio critique boards', due: '2026-11-17T13:10', imp: true, x: 384, y: 522, rot: -6, loc: 'Design studio', tags: ['design', 'critique'], desc: 'Print two 18×24 boards showing process and final. Pin up before class starts.' },
@@ -217,7 +217,79 @@ class Component extends DCLogic {
       ['s1','s4'],['s4','s6'],['s6','s1'],['s1','s3'],['s3','s6'],['s3','s5'],['s5','s6'],['s5','s2'],['s2','s6'],['s2','s4'],
       ['w1','w2'],['w2','w3'],['w3','w6'],['w6','w1'],['w1','w5'],['w5','w6'],['w5','w4'],['w4','w6'],['w4','w3'],['w2','w6'],
       ['d1','h4'],['d5','h4'],['d4','s4'],['d3','s1'],['h3','w1'],['h5','w2'],['s2','w5'],['s4','w1']
-    ].concat(this.state.addedLinks || []);
+    ].concat(this.state.addedLinks || [], this.state.userLinks || []).filter((l) => !(this.state.cut && this.state.cut[this.lkey(l[0], l[1])]));
+  }
+
+  lkey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+
+  // ---- stringing related tasks together ----
+  startString(id) {
+    this.sfx('pluck', { f: [523] });
+    this._liveEnd = null;
+    this.setState({ stringFrom: id, sel: null, strNote: null, iconsFor: null });
+  }
+
+  cancelString() {
+    const from = this.state.stringFrom;
+    if (!from) return;
+    this.setState({ stringFrom: null, strNote: null, sel: from });
+  }
+
+  finishString(to) {
+    const from = this.state.stringFrom;
+    if (!from) return;
+    if (to === from) { this.cancelString(); return; }
+    const k = this.lkey(from, to);
+    const tt = this.allTasks().find((x) => x.id === to);
+    if (this.links().some((l) => this.lkey(l[0], l[1]) === k)) {
+      this.setState({ strNote: 'Already tied to ' + (tt ? tt.title : 'that task') + '. Pick another' });
+      return;
+    }
+    const cut = Object.assign({}, this.state.cut || {});
+    const user = (this.state.userLinks || []).slice();
+    if (cut[k]) delete cut[k]; else user.push([from, to]);
+    this.sfx('sew', { delay: 0.05 });
+    clearTimeout(this._strT);
+    this.setState({ stringFrom: null, strNote: null, sel: from, cut: cut, userLinks: user, strungKey: k });
+    this._strT = setTimeout(() => this.setState({ strungKey: null }), 1000);
+  }
+
+  snipString(a, b) {
+    const k = this.lkey(a, b);
+    this.sfx('snip');
+    clearTimeout(this._snipT);
+    this.setState({ snipKey: k });
+    this._snipT = setTimeout(() => {
+      const cut = Object.assign({}, this.state.cut || {}, { [k]: true });
+      const user = (this.state.userLinks || []).filter((l) => this.lkey(l[0], l[1]) !== k);
+      this.setState({ snipKey: null, cut: cut, userLinks: user });
+    }, 560);
+  }
+
+  // the thread that follows the pointer from the task being strung; drawn straight into the DOM, no re-render
+  liveD() {
+    const from = this.state.stringFrom, ctx = this._hctx;
+    if (!from || !ctx || !ctx.pos[from]) return '';
+    const o = this.cur[from] || { x: 0, y: 0 };
+    const x1 = ctx.pos[from].x + o.x, y1 = ctx.pos[from].y + o.y;
+    const e = this._liveEnd;
+    if (!e) return '';
+    const len = Math.hypot(e.x - x1, e.y - y1);
+    const mx = (x1 + e.x) / 2, my = (y1 + e.y) / 2 + Math.min(40, len * 0.12);
+    return 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + e.x.toFixed(1) + ' ' + e.y.toFixed(1);
+  }
+
+  moveLive(e) {
+    const from = this.state.stringFrom;
+    const zl = this.vpEl && this.vpEl.firstElementChild;
+    if (!from || !zl || !this._hctx) return;
+    const r = zl.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    let x = (e.clientX - r.left) / r.width * 1000, y = (e.clientY - r.top) / r.height * 640;
+    const hv = this.state.hover, P = this._hctx.pos;
+    if (hv && hv !== from && P[hv]) { const o = this.cur[hv] || { x: 0, y: 0 }; x = P[hv].x + o.x; y = P[hv].y + o.y; }
+    this._liveEnd = { x: x, y: y };
+    if (this._liveEl && this._liveEl.isConnected) this._liveEl.setAttribute('d', this.liveD());
   }
 
   targetsFor(hover) {
@@ -754,7 +826,7 @@ class Component extends DCLogic {
     const sizeScale = Math.max(0.55, Math.min(1, (this.vpW || 1000) / 900));
     const sizeFor = (d) => Math.round(sizeScale * (d === null ? 10 : d <= 1 ? 102 : d === 2 ? 64 : d === 3 ? 48 : d <= 5 ? 34 : d <= 7 ? 24 : d <= 10 ? 16 : 12));
     const hitFor = (size) => Math.max(40, size + 12);
-    const relOf = (d) => d === null ? 'No deadline' : d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : 'In ' + d + ' days';
+    const relOf = (d) => d === null ? 'No deadline' : d < 0 ? 'Overdue · ' + (-d) + (d === -1 ? ' day' : ' days') : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : 'In ' + d + ' days';
     const fmt = (dt) => dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + ' · ' + dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
     const ICONS = this.iconSet();
@@ -848,7 +920,7 @@ class Component extends DCLogic {
         color: C[a.cat].color,
         w: w,
         op: op,
-        cls: unpick ? 'unpickline' : (sew ? 'sewline' : ''),
+        cls: (unpick || s.snipKey === this.lkey(l[0], l[1])) ? 'unpickline' : (s.strungKey === this.lkey(l[0], l[1]) ? 'strungline' : (sew ? 'sewline' : '')),
         hw: Math.max(0.7, Math.round(w * 0.35 * 10) / 10)
       };
     });
@@ -910,10 +982,12 @@ class Component extends DCLogic {
         iconDy: Math.round(-(ICOFF[this.iconFor(t)] || [0, 0])[1] / 24 * Math.round(size * (shape === 'tri' ? 0.4 : 0.46)) * 10) / 10,
         iconSw: size >= 40 ? 2.2 : 1.8,
         iconColor: pal.iconOn || pal.onColor,
-        freshClass: s.sewing === t.id ? 'sewing' : (s.unpicking === t.id ? 'unpicking' : ''),
+        freshClass: (s.sewing === t.id ? 'sewing' : (s.unpicking === t.id ? 'unpicking' : '')) + (t.days !== null && t.days < 0 ? ' overdue' : '') + (s.stringFrom === t.id ? ' strfrom' : ''),
+        overdue: t.days !== null && t.days < 0,
+        pulseColor: t.days !== null && t.days < 0 ? (pal.urgentBg || pal.warn) : c.color,
         lblTop: Math.round(hit / 2 + (size * scale) / 2 + 8),
         aria: t.title + ', ' + c.name + ', ' + (t.imp ? 'important' : 'routine') + ', ' + relOf(t.days),
-        pick: () => { if (this.pinch || (this._pinchEnd && Date.now() - this._pinchEnd < 350)) return; if (!selected) this.sfx('pluck', { f: [392, 440, 494, 587, 659, 740, 784, 880][Math.max(0, order.indexOf(t.cat)) % 8] }); this.setState({ sel: selected ? null : t.id }); },
+        pick: () => { if (this.pinch || (this._pinchEnd && Date.now() - this._pinchEnd < 350)) return; if (this.state.stringFrom) { this.finishString(t.id); return; } if (!selected) this.sfx('pluck', { f: [392, 440, 494, 587, 659, 740, 784, 880][Math.max(0, order.indexOf(t.cat)) % 8] }); this.setState({ sel: selected ? null : t.id }); },
         enter: () => { if (!this._touch) this.setHover(t.id); },
         leave: () => { if (!this._touch && this.state.hover === t.id) this.setHover(null); }
       };
@@ -973,6 +1047,11 @@ class Component extends DCLogic {
         title: t.title, catName: c.name, color: c.color, dark: c.dark, tint: c.tint,
         btnBg: pal.night ? c.color : c.dark, btnFg: pal.onColor,
         hasRepeat: !!t.repeat,
+        strung: this.links().filter((l) => l[0] === t.id || l[1] === t.id).map((l) => (l[0] === t.id ? l[1] : l[0]))
+          .filter((id, i, arr) => arr.indexOf(id) === i).map((id) => all.find((x) => x.id === id)).filter((o) => o && !s.hidden[o.cat])
+          .map((o) => ({ title: o.title, color: C[o.cat].color, cutLabel: 'Snip the thread to ' + o.title,
+            go: () => this.focusTask(o), cut: () => this.snipString(t.id, o.id) })),
+        stringStart: () => this.startString(t.id),
         repeatLabel: t.repeat ? 'Repeats ' + t.repeat + ' · the next one sews on when you finish' : '',
         iconD: ICONS[this.iconFor(t)].d,
         iconsOpen: s.iconsFor === t.id,
@@ -1119,7 +1198,7 @@ class Component extends DCLogic {
 
     const groups = order.filter((k) => !s.hidden[k]).map((k) => {
       const c = C[k];
-      const rows = all.filter((t) => t.cat === k).sort((a, b) => {
+      const rows = all.filter((t) => t.cat === k && !(t.days !== null && t.days < 0)).sort((a, b) => {
         if (!a.dueDate && !b.dueDate) return 0;
         if (!a.dueDate) return 1;
         if (!b.dueDate) return -1;
@@ -1140,6 +1219,19 @@ class Component extends DCLogic {
       });
       return { name: c.name, color: c.color, dark: c.dark, count: rows.length, rows: rows };
     });
+    const overdueRows = all.filter((t) => t.days !== null && t.days < 0 && !s.hidden[t.cat]).sort((a, b) => a.dueDate - b.dueDate).map((t) => {
+      const c = C[t.cat];
+      return {
+        title: t.title, color: c.color,
+        isTri: !!t.imp, isSq: false, isCirc: !t.imp,
+        rel: relOf(t.days), relColor: pal.warn,
+        bg: t.id === s.sel ? c.tint : 'transparent',
+        doneLabel: 'Mark ' + t.title + ' done',
+        done: () => markDone(t.id),
+        pick: () => this.focusTask(t, { listOpen: false })
+      };
+    });
+    if (overdueRows.length) groups.unshift({ name: 'Overdue', color: pal.urgentBg || pal.warn, dark: pal.warn, count: overdueRows.length, rows: overdueRows });
 
     const FORM0 = { title: '', cat: 'school', imp: true, repeat: 'never', date: '', time: '17:00', loc: '', desc: '', tags: '', tried: false };
     const f = s.form;
@@ -1591,6 +1683,7 @@ class Component extends DCLogic {
       rootRef: (el) => {
         if (!el || el._clickBound) return;
         el._clickBound = true;
+        if (typeof document !== 'undefined') document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && this.state.stringFrom) this.cancelString(); });
         if (typeof window !== 'undefined') window.addEventListener('resize', () => this.forceUpdate());
         const tick = () => {
           const now = new Date();
@@ -1693,6 +1786,7 @@ class Component extends DCLogic {
         this.setState({ dragging: true });
       },
       panMove: (e) => {
+        if (this.state.stringFrom && !this._touch) this.moveLive(e);
         if (!this.drag) return;
         const z = this._live || this.state.zoom;
         if (Math.abs(e.clientX - this.drag.sx) + Math.abs(e.clientY - this.drag.sy) > 4) this.drag.moved = true;
@@ -1704,11 +1798,12 @@ class Component extends DCLogic {
         if (!this.drag || this.pinch) return;
         const tapped = !this.drag.moved;
         this.drag = null;
-        if (tapped) this.commitZoom({ dragging: false, sel: null, iconsFor: null, urgentOpen: false, catForm: null, keyOpen: false, pinsOpen: false });
+        if (tapped) this.commitZoom({ dragging: false, stringFrom: null, strNote: null, sel: this.state.stringFrom || null, iconsFor: null, urgentOpen: false, catForm: null, keyOpen: false, pinsOpen: false });
         else this.commitZoom({ dragging: false });
       },
       hasUrgent: urgentList.length > 0,
-      urgentLabel: urgentList.length + ' due by tomorrow',
+      urgentHeading: urgentList.some((t) => t.days < 0) ? 'Overdue & due by tomorrow' : 'Due by tomorrow',
+      urgentLabel: (() => { const o = urgentList.filter((t) => t.days < 0).length, d = urgentList.length - o; return o ? o + ' overdue' + (d ? ' · ' + d + ' due by tomorrow' : '') : d + ' due by tomorrow'; })(),
       urgentBorder: pal.urgentBg ? 'rgba(255,246,238,0.35)' : (s.urgentOpen ? pal.warn : pal.warnLine),
       urgentBg: pal.urgentBg || pal.warn,
       urgentFg: pal.urgentFg || '#FFFFFF',
@@ -1716,7 +1811,7 @@ class Component extends DCLogic {
       urgentIcon: pal.iconOn || '#FFFFFF',
       urgentAvatars: urgentList.slice(0, 3).map((t, i) => ({ color: C[t.cat].color, tint: C[t.cat].tint, dark: C[t.cat].dark, iconD: ICONS[this.iconFor(t)].d, z: 3 - i })),
       urgentNext: urgentNext ? urgentNext.title : '',
-      urgentAria: urgentList.length + (urgentList.length === 1 ? ' task' : ' tasks') + ' due by tomorrow. Show list',
+      urgentAria: (() => { const o = urgentList.filter((t) => t.days < 0).length, d = urgentList.length - o; return (o ? o + (o === 1 ? ' task' : ' tasks') + ' overdue, ' : '') + d + (d === 1 ? ' task' : ' tasks') + ' due by tomorrow. Show list'; })(),
       urgentPick: () => { if (urgentNext) this.focusTask(urgentNext); },
       urgentOpen: !!s.urgentOpen,
       urgentExpanded: s.urgentOpen ? 'true' : 'false',
@@ -1749,7 +1844,15 @@ class Component extends DCLogic {
       newBg: pal.newBg || '#3b2a20',
       newFg: pal.newFg || '#FFFFFF',
       newStitch: pal.newStitch || 'rgba(255,255,255,0.4)',
-      hasToast: !!lastTask && !!s.done[s.lastDone],
+      hasToast: !!lastTask && !!s.done[s.lastDone] && !s.stringFrom,
+      stringing: !!s.stringFrom,
+      boardCls: s.stringFrom ? 'stringing' : '',
+      strFromTitle: (() => { const o = s.stringFrom && all.find((x) => x.id === s.stringFrom); return o ? o.title : ''; })(),
+      strHint: s.strNote || ((this._touch ? 'Tap' : 'Click') + ' another task to tie them together' + (this._touch ? '' : ' · Esc to cancel')),
+      liveColor: (() => { const o = s.stringFrom && all.find((x) => x.id === s.stringFrom); return o ? C[o.cat].color : pal.ink; })(),
+      liveD: this.liveD(),
+      liveRef: (el) => { this._liveEl = el; },
+      cancelString: () => this.cancelString(),
       toastTitle: lastTask ? lastTask.title + (s.lastClone && (s.added || []).find((t) => t.id === s.lastClone) ? ' · next one sewn on for ' + new Date((s.added || []).find((t) => t.id === s.lastClone).due).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '') : '',
       close: () => this.setState({ sel: null }),
       done: () => {
